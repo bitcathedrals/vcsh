@@ -995,7 +995,7 @@ case $1 in
 
     "tools-brew-init")
         test -d /opt/homebrew || sudo mkdir -p /opt/homebrew
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
         sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/homebrew
         sudo chown -R mattie /opt/homebrew
         ;;
@@ -1014,7 +1014,7 @@ case $1 in
         ;;
     "dependencies-init")
         test -d /opt/dependencies || sudo mkdir -p /opt/dependencies
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
         sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/dependencies
         sudo chown -R mattie /opt/dependencies
         ;;
