@@ -1840,7 +1840,7 @@ dependencies--rebuild  = rebuild packages in /opt/homebrew
 
 modinit             = initialize and pull all submodules
 modadd <d> <b> <u>  = add a submodule where d=path b=branch u=url (commit after)
-modpull             = pull the latest version of the module from remote
+modpull             = pull the latest version of all modules from remote
 modrm  <submodule>  = delete a submodule
 
 [version control]
@@ -2034,7 +2034,7 @@ DESCRIPTION
                 cat <<DESCRIPTION
 modpull
 
-git pull and pull all the submodules to update
+pull to update all the submodules.
 DESCRIPTION
                 ;;
             "modrm")
