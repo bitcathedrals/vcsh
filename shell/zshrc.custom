@@ -188,6 +188,9 @@ unique_path
 
 set_editor
 
+# always get core dumps
+ulimit -c unlimited
+
 # this can be used for per OS handling of OS, disabled for now
 system=`uname`
 
