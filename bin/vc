@@ -14,6 +14,7 @@ VCSH_DISTRO=""
 
 EMACS_BREW="/opt/emacs/"
 DEP_BREW="/opt/dependencies/"
+TOOLS_BREW="/opt/homebrew/"
 
 case $VCSH_SYSTEM in
     "Darwin")
@@ -994,42 +995,57 @@ case $1 in
         ;;
 
     "tools-brew-init")
-        test -d /opt/homebrew || sudo mkdir -p /opt/homebrew
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
-        sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/homebrew
-        sudo chown -R mattie /opt/homebrew
+        test -d /opt/homebrew || sudo mkdir -p ${TOOLS_BREW}
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
+        sudo tar xJf /tmp/brew.xz --strip 1 -C ${TOOLS_BREW}
+        sudo chown -R mattie ${TOOLS_BREW}
         ;;
-
     "tools-brew-upgrade")
+        eval $(${TOOLS_BREW}bin/brew shellenv)
+
         $VCSH_ARCH_COMMAND brew update
         $VCSH_ARCH_COMMAND brew upgrade
         ;;
     "tools-brew-install")
         shift
+        eval $(${TOOLS_BREW}bin/brew shellenv)
 
         $VCSH_ARCH_COMMAND brew install $@
         ;;
+    "tools-brew-exec")
+        shift
+        eval $(${TOOLS_BREW}bin/brew shellenv)
+
+        $VCSH_ARCH_COMMAND brew $@
+        ;;
     "tools-brew-rebuild")
+        eval $(${TOOLS_BREW}bin/brew shellenv)
         $VCSH_ARCH_COMMAND brew list | xargs arch "-${VCSH_ARCH}"  brew reinstall
         ;;
-    "dependencies-init")
-        test -d /opt/dependencies || sudo mkdir -p /opt/dependencies
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
-        sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/dependencies
-        sudo chown -R mattie /opt/dependencies
-        ;;
 
+    "dependencies-init")
+        test -d /opt/dependencies || sudo mkdir -p ${DEP_BREW}
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
+        sudo tar xJf /tmp/brew.xz --strip 1 -C ${DEP_BREW}
+        sudo chown -R mattie ${DEP_BREW}
+        ;;
     "dependencies-upgrade")
         eval $(${DEP_BREW}bin/brew shellenv)
 
         $VCSH_ARCH_COMMAND brew update
         $VCSH_ARCH_COMMAND brew upgrade
         ;;
-
     "dependencies-install")
+        shift
         eval $(${DEP_BREW}bin/brew shellenv)
 
-        $VCSH_ARCH_COMMAND brew install $*
+        $VCSH_ARCH_COMMAND brew install $@
+        ;;
+    "dependencies-exec")
+        shift
+        eval $(${DEP_BREW}bin/brew shellenv)
+
+        $VCSH_ARCH_COMMAND brew install $@
         ;;
     "dependencies-rebuild")
         eval $(${DEP_BREW}bin/brew shellenv)
@@ -1829,6 +1845,7 @@ brew-upgrade        = upgrade brew packages
 tools-brew-init     = initialize the /opt/homebrew homebrew repository
 tools-brew-upgrade  = upgrade the /opt/homebrew repository
 tools-brew-install  = install into /opt/homebrew a list of packages
+tools-brew-exec     = execute a brew command in the tools brew install
 tools-brew-rebuild  = rebuild packages in /opt/homebrew
 
 dependencies-init     = initialize /opt/dependencies for stable and minimal deps to compile against
@@ -1840,7 +1857,7 @@ dependencies--rebuild  = rebuild packages in /opt/homebrew
 
 modinit             = initialize and pull all submodules
 modadd <d> <b> <u>  = add a submodule where d=path b=branch u=url (commit after)
-modpull             = pull the latest version of the module from remote
+modpull             = pull the latest version of all modules from remote
 modrm  <submodule>  = delete a submodule
 
 [version control]
@@ -1966,6 +1983,14 @@ run the install command with a user supplied list of packages.
 
 DESCRIPTION
                 ;;
+            "tools-brew-exec")
+                cat <<DESCRIPTION
+tools-brew-exec <command>...
+
+Run a brew command in the tools brew install.
+
+DESCRIPTION
+                ;;
             "tools-brew-rebuild")
                 cat <<DESCRIPTION
 tools-brew-rebuild <package>....
@@ -2034,7 +2059,7 @@ DESCRIPTION
                 cat <<DESCRIPTION
 modpull
 
-git pull and pull all the submodules to update
+pull to update all the submodules.
 DESCRIPTION
                 ;;
             "modrm")
