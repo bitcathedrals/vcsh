@@ -710,8 +710,6 @@ function git_options {
 
     type="changes"
 
-    OP=''
-
     debug "git_options" "at git_options entry point"
 
     for arg in ${ARGUMENTS[@]} $@
@@ -784,12 +782,15 @@ function git_options {
             "changes")
                 if [[ -z $spec ]]
                 then
-                    if [[ "$upstream" == 'true' ]]
+                    if [[ "$OP" != "log" ]]
                     then
-                        spec="HEAD..@{upstream}"
-                    else
-                        root_to_branch
-                        spec="${root}..${branch}"
+                        if [[ "$upstream" == 'true' ]]
+                        then
+                            spec="HEAD..@{upstream}"
+                        else
+                            root_to_branch
+                            spec="${root}..${branch}"
+                        fi
                     fi
                 fi
                 ;;
@@ -1549,6 +1550,8 @@ case $1 in
 
         vc_options $@
         git_arguments
+
+        OP='log'
         git_options
 
         try_no_blanks "git" "history" "show commits on current branch" ${pre_options[@]} ${post_options[@]}
