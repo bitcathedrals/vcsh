@@ -443,6 +443,7 @@ function root_to_branch {
     elif [[ "$branch" == "${MAIN}" ]]
     then
         root=$(git tag | grep release | sort -V | tail -n 1)
+        return
     else  
         root="${INTEGRATION}"
     fi
