@@ -42,12 +42,17 @@ esac
 # default values
 #
 
+# branches
+
 MAIN="main"
 INTEGRATION="develop"
 FEATURE="feature"
 BUGFIX="bugfix"
 RELEASE="release"
-TAG="release"
+
+RELEASE_TAG="release"
+BETA_TAG="beta"
+
 VERSION=""
 
 DATE_ARG="--date="
@@ -442,7 +447,7 @@ function root_to_branch {
         root="${MAIN}"
     elif [[ "$branch" == "${MAIN}" ]]
     then
-        root=$(git tag | grep release | sort -V | tail -n 1)
+        root=$(git tag | grep ${RELEASE_TAG} | sort -V | tail -n 1)
         return
     else  
         root="${INTEGRATION}"
@@ -468,7 +473,7 @@ function root_to_branch {
 }
 
 function beta_tag_count {
-    count=$(git tag | grep "${feature}" | wc -l)
+    count=$(git tag | grep "${BETA_TAG}" | wc -l)
 
     if [[ -z $count ]]
     then
@@ -479,42 +484,40 @@ function beta_tag_count {
 }
 
 function create_tag {
-    if [[ $# -lt 3 ]]
+    if [[ $# -lt 1 ]]
     then
-        abort "create_tag" "create_tag requires type,feature/version, and message arguments" "NA"
+        abort "create_tag" "create_tag requires type , version? arguments" "NA"
     fi
 
     type=$1
     shift
 
-    identifier=$1
-    shift
-
-    message=$1
-    shift
-
     case $type in
         "beta")
             beta_tag_count
-
-            TAG="${identifier}-${BETA}"
+            tag="${BETA_TAG}-$BETA"
             ;;
         "release")
-            # feature is the version in this case 
-            TAG="release-${identifier}"
+            if [[ -z $1 ]]
+            then
+                abort "create_tag" "release tag requires a version argument after type and message" "NA"
+            fi
+
+            last=`git tag | grep -E "^${RELEASE_TAG}" | sort -r | head -n 1`
+            tag="${RELEASE_TAG}-${1}"
             ;;
         *)
             abort "create_tag" "type: $type is not recognized." "NA"
             ;;
     esac
 
-    info "tag" "create tag" "$TAG with \"$message\""
+    info "tag" "create tag" "will create ${tag} -> last was $last"
 
     if ask_yn "create tag"
     then
-        try git "tag" "create a tag" tag -a "$TAG" -m "$message"
+        try git "tag" "create a tag" tag -a "$tag"
     else
-        abort "create_tag" "aborted creating tag: $TAG"
+        abort "create_tag" "aborted creating tag: $tag"
     fi
 }
 
@@ -1246,48 +1249,14 @@ case $1 in
 
         abort "goto" "\"$name\" not found in features or bugfixes" "NA"
         ;;    
-    "beta")
-        shift
-
-        vc_options $@
-
-        feature=${VC_ARGS[0]}
-
-        message=${VC_ARGS[1]}
-
-        if [[ -z $feature ]]
-        then
-            abort "tag - version argument is missing."
-        fi
-
-        if [[ -z $message ]]
-        then
-            abort "tag - message argument is missing."
-        fi
-
-        create_tag "beta" "$feature" "$message"
-        ;;
     "tag")
         shift
-
         vc_options $@
 
-        version=${VC_ARGS[0]}
+        echo "message = $2"
 
 
-        message=${VC_ARGS[1]}
-
-        if [[ -z $version ]]
-        then
-            abort "tag - version argument is missing."
-        fi
-
-        if [[ -z $message ]]
-        then
-            abort "tag - message argument is missing."
-        fi
-
-        create_tag "release" "$version" "$message"
+        create_tag ${VC_ARGS[@]}
         ;;
     "diff")
         shift
@@ -1859,8 +1828,7 @@ report     = generate a report of changes in branch, trunk, or main
 
 [release]
 
-*under construction*
-
+tag <type> <verstion?> = create  a release or beta tag
 HELP
         ;;
     "man")
@@ -2116,28 +2084,17 @@ With no args it will walk back to the next parent. So from a
 "${FEATURE}/xxx" no arg will switch to the trunk ${INTEGRATION}.
 DESCRIPTION
                 ;;
-            "beta")
-                cat <<DESCRIPTION
-beta <feature> <message>
-
-options: vc options
-
-create a tag for beta testing where a snapshot of all branches is
-desirable.
-
-The tag format is: {feature}/{message}
-DESCRIPTION
-                ;;
             "tag")
                 cat <<DESCRIPTION
-tag <version> <message
+tag <beta|release> <version?>
 
 options: vc options
 
-create a tag for the release.
-The tag format is: release-{version}
+create a tag for the beta or stable release. The <version> variable is
+only required for the release type.
 
-the message should include a report like summary
+The setting of "RELEASE_TAG create_tag and root_to_branch and should
+not be changed except from scratch in a new repository.
 
 DESCRIPTION
                 ;;
