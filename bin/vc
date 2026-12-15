@@ -1765,56 +1765,6 @@ case $1 in
             exit 1
         fi
         ;;
-    "start")
-        shift
-
-        VERSION="$1"
-
-        $0 check
-
-        echo "EDITOR is: $EDITOR ... correct?"
-
-        if ask_yn "proceed with release"
-        then
-            echo ">>> proceeding with release start!"
-        else
-            echo ">>> ABORT! exiting now!"
-            exit 1
-        fi
-
-        echo -n "initiating git flow release start with version: $VERSION"
-
-        git checkout -b "${RELEASE}/${VERSION}"
-
-        if [[ $? -ne 0 ]]
-        then
-            echo "git flow release start $VERSION FAILED!"
-            exit 1
-        fi
-
-        echo -n ">>>please edit vc.sh with an updated version in 3 seconds."
-        sleep 1
-        echo -n "."
-        sleep 1
-        echo -n "."
-        sleep 1
-
-        $EDITOR vc.sh || exit 1
-        git add vc.sh
-
-        echo ">>>re-loading vc.sh"
-        source vc.sh
-
-        echo ">>>commit with release notes for version $VERSION"
-
-        # don't do a automatic commit so a release summary can be inserted
-        git commit
-
-        echo "ready for release: finish with vc release once you are ready"
-        ;;
-    "release")
-        git flow release finish $VERSION || exit 1
-        ;;
     "help"|"--help")
         if [[ -n $2 ]]
         then
