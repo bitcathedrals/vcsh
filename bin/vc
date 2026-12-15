@@ -10,9 +10,11 @@ VCSH_SHELL="${VCSH_BASE}/shell/"
 VCSH_BREW=""
 
 VCSH_SYSTEM=$(uname)
+VCSH_DISTRO=""
 
 EMACS_BREW="/opt/emacs/"
 DEP_BREW="/opt/dependencies/"
+TOOLS_BREW="/opt/homebrew/"
 
 case $VCSH_SYSTEM in
     "Darwin")
@@ -28,18 +30,29 @@ case $VCSH_SYSTEM in
             fi
         fi
         ;;
+    "Linux")
+        if [[ -f /etc/os-release ]]
+        then
+            source "/etc/os-release" && VCSH_DISTRO=$NAME
+        fi
+        ;;
 esac
 
 #
 # default values
 #
 
+# branches
+
 MAIN="main"
 INTEGRATION="develop"
 FEATURE="feature"
 BUGFIX="bugfix"
 RELEASE="release"
-TAG="release"
+
+RELEASE_TAG="release"
+BETA_TAG="beta"
+
 VERSION=""
 
 DATE_ARG="--date="
@@ -223,12 +236,14 @@ function load_vc_config {
     do
         if [[ "$dir" == "$HOME" ]]
         then
-            abort "load_vc_config" "cowardly refusing to search below HOME" "NA"
+            warning "load_vc_config" "cowardly refusing to search below HOME" "config wont load"
+            break
         fi
 
         if [[ "$dir" == "/" ]]
         then
-            abort "load_vc_config" "practically refusing to search below /" "NA"
+            warning "load_vc_config" "practically refusing to search below /" "config wont load"
+            break
         fi
 
         if [[ -d "${dir}/.git" ]]
@@ -432,7 +447,8 @@ function root_to_branch {
         root="${MAIN}"
     elif [[ "$branch" == "${MAIN}" ]]
     then
-        root=$(git tag | grep release | sort -V | tail -n 1)
+        root=$(git tag | grep ${RELEASE_TAG} | sort -V | tail -n 1)
+        return
     else  
         root="${INTEGRATION}"
     fi
@@ -457,7 +473,7 @@ function root_to_branch {
 }
 
 function beta_tag_count {
-    count=$(git tag | grep "${feature}" | wc -l)
+    count=$(git tag | grep "${BETA_TAG}" | wc -l)
 
     if [[ -z $count ]]
     then
@@ -468,42 +484,40 @@ function beta_tag_count {
 }
 
 function create_tag {
-    if [[ $# -lt 3 ]]
+    if [[ $# -lt 1 ]]
     then
-        abort "create_tag" "create_tag requires type,feature/version, and message arguments" "NA"
+        abort "create_tag" "create_tag requires type , version? arguments" "NA"
     fi
 
     type=$1
     shift
 
-    identifier=$1
-    shift
-
-    message=$1
-    shift
-
     case $type in
         "beta")
             beta_tag_count
-
-            TAG="${identifier}-${BETA}"
+            tag="${BETA_TAG}-$BETA"
             ;;
         "release")
-            # feature is the version in this case 
-            TAG="release-${identifier}"
+            if [[ -z $1 ]]
+            then
+                abort "create_tag" "release tag requires a version argument after type and message" "NA"
+            fi
+
+            last=`git tag | grep -E "^${RELEASE_TAG}" | sort -r | head -n 1`
+            tag="${RELEASE_TAG}-${1}"
             ;;
         *)
             abort "create_tag" "type: $type is not recognized." "NA"
             ;;
     esac
 
-    info "tag" "create tag" "$TAG with \"$message\""
+    info "tag" "create tag" "will create ${tag} -> last was $last"
 
     if ask_yn "create tag"
     then
-        try git "tag" "create a tag" tag -a "$TAG" -m "$message"
+        try git "tag" "create a tag" tag -a "$tag"
     else
-        abort "create_tag" "aborted creating tag: $TAG"
+        abort "create_tag" "aborted creating tag: $tag"
     fi
 }
 
@@ -695,11 +709,11 @@ function git_options {
 
     merge_flags=()
 
+    OP=''
+
     spec=""
 
     type="changes"
-
-    OP=''
 
     debug "git_options" "at git_options entry point"
 
@@ -773,12 +787,15 @@ function git_options {
             "changes")
                 if [[ -z $spec ]]
                 then
-                    if [[ "$upstream" == 'true' ]]
+                    if [[ "$OP" != "log" ]]
                     then
-                        spec="HEAD..@{upstream}"
-                    else
-                        root_to_branch
-                        spec="${root}..${branch}"
+                        if [[ "$upstream" == 'true' ]]
+                        then
+                            spec="HEAD..@{upstream}"
+                        else
+                            root_to_branch
+                            spec="${root}..${branch}"
+                        fi
                     fi
                 fi
                 ;;
@@ -985,42 +1002,57 @@ case $1 in
         ;;
 
     "tools-brew-init")
-        test -d /opt/homebrew || sudo mkdir -p /opt/homebrew
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
-        sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/homebrew
-        sudo chown -R mattie /opt/homebrew
+        test -d /opt/homebrew || sudo mkdir -p ${TOOLS_BREW}
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
+        sudo tar xJf /tmp/brew.xz --strip 1 -C ${TOOLS_BREW}
+        sudo chown -R mattie ${TOOLS_BREW}
         ;;
-
     "tools-brew-upgrade")
+        eval $(${TOOLS_BREW}bin/brew shellenv)
+
         $VCSH_ARCH_COMMAND brew update
         $VCSH_ARCH_COMMAND brew upgrade
         ;;
     "tools-brew-install")
         shift
+        eval $(${TOOLS_BREW}bin/brew shellenv)
 
         $VCSH_ARCH_COMMAND brew install $@
         ;;
+    "tools-brew-exec")
+        shift
+        eval $(${TOOLS_BREW}bin/brew shellenv)
+
+        $VCSH_ARCH_COMMAND brew $@
+        ;;
     "tools-brew-rebuild")
+        eval $(${TOOLS_BREW}bin/brew shellenv)
         $VCSH_ARCH_COMMAND brew list | xargs arch "-${VCSH_ARCH}"  brew reinstall
         ;;
-    "dependencies-init")
-        test -d /opt/dependencies || sudo mkdir -p /opt/dependencies
-        curl -L https://github.com/Homebrew/brew/tarball/master >/tmp/brew.xz
-        sudo tar xJf /tmp/brew.xz --strip 1 -C /opt/dependencies
-        sudo chown -R mattie /opt/dependencies
-        ;;
 
+    "dependencies-init")
+        test -d /opt/dependencies || sudo mkdir -p ${DEP_BREW}
+        curl -L https://github.com/Homebrew/brew/tarball/main >/tmp/brew.xz
+        sudo tar xJf /tmp/brew.xz --strip 1 -C ${DEP_BREW}
+        sudo chown -R mattie ${DEP_BREW}
+        ;;
     "dependencies-upgrade")
         eval $(${DEP_BREW}bin/brew shellenv)
 
         $VCSH_ARCH_COMMAND brew update
         $VCSH_ARCH_COMMAND brew upgrade
         ;;
-
     "dependencies-install")
+        shift
         eval $(${DEP_BREW}bin/brew shellenv)
 
-        $VCSH_ARCH_COMMAND brew install $*
+        $VCSH_ARCH_COMMAND brew install $@
+        ;;
+    "dependencies-exec")
+        shift
+        eval $(${DEP_BREW}bin/brew shellenv)
+
+        $VCSH_ARCH_COMMAND brew install $@
         ;;
     "dependencies-rebuild")
         eval $(${DEP_BREW}bin/brew shellenv)
@@ -1043,7 +1075,7 @@ case $1 in
             abort "modadd" "submodule command requires  <local dir> <branch> <repo>" "NA"
         fi
 
-        if ! try "git" "modadd" "add a module"  git submodule add -b $branch $url $path
+        if ! try "git" "modadd" "add a module" submodule add -b $branch $url $path
         then
             abort "modadd" "vcsh: add failed. cleanup required." "$?"
         fi
@@ -1217,48 +1249,14 @@ case $1 in
 
         abort "goto" "\"$name\" not found in features or bugfixes" "NA"
         ;;    
-    "beta")
-        shift
-
-        vc_options $@
-
-        feature=${VC_ARGS[0]}
-
-        message=${VC_ARGS[1]}
-
-        if [[ -z $feature ]]
-        then
-            abort "tag - version argument is missing."
-        fi
-
-        if [[ -z $message ]]
-        then
-            abort "tag - message argument is missing."
-        fi
-
-        create_tag "beta" "$feature" "$message"
-        ;;
     "tag")
         shift
-
         vc_options $@
 
-        version=${VC_ARGS[0]}
+        echo "message = $2"
 
 
-        message=${VC_ARGS[1]}
-
-        if [[ -z $version ]]
-        then
-            abort "tag - version argument is missing."
-        fi
-
-        if [[ -z $message ]]
-        then
-            abort "tag - message argument is missing."
-        fi
-
-        create_tag "release" "$version" "$message"
+        create_tag ${VC_ARGS[@]}
         ;;
     "diff")
         shift
@@ -1269,6 +1267,9 @@ case $1 in
         git_options
 
         try "git" "diff" "diff against parent or given branch" ${pre_options[@]} ${post_options[@]}
+        ;;
+    "conflicted")
+        git diff --name-only --diff-filter=U
         ;;
     "report")
         shift
@@ -1455,6 +1456,11 @@ case $1 in
         info "rebase" "show commits to be merged" "merging ${root} into ${branch}"
         try_no_blanks "@git" "rebase" "show commits that can be rebased" ${pre_options[@]} ${post_options[@]}
 
+        if [[ "$branch" == "$MAIN" ]]
+        then
+            abort "rebase" "finding branches" "NA"
+        fi
+         
         if [[ $? -ne 0 ]]
         then
             abort "rebase" "showing commits between ${root} and ${branch}" "$?"
@@ -1478,8 +1484,12 @@ case $1 in
         git_arguments
         git_options ":upstream"
 
-        try_no_blanks "@git" "pending" "show work not in branch" ${pre_options[@]} ${post_options[@]}
-        exit $?
+        try_no_blanks "git" "pending" "show work not in branch" ${pre_options[@]} ${post_options[@]}
+
+        if [[ $? -ne 0 ]]
+        then
+            info "pending" "show pending" "if there are no commits to show a non-zero exit status will be returned"
+        fi
         ;;
     "list")
         shift
@@ -1511,9 +1521,15 @@ case $1 in
 
         vc_options $@
         git_arguments
-        git_options
+
+        git_options "!log"
 
         try_no_blanks "git" "history" "show commits on current branch" ${pre_options[@]} ${post_options[@]}
+
+        if [[ $? -ne 0 ]]
+        then
+            info "history" "show history" "if there are no commits to show a non-zero exit status will be returned"
+        fi
         ;;
     "ahead")
         shift
@@ -1522,7 +1538,12 @@ case $1 in
         git_arguments
         git_options
 
-        try_no_blanks "@git" "ahead" 'show commits in branch, not trunk' ${pre_options[@]} ${post_options[@]}
+        try_no_blanks "git" "ahead" 'show commits in branch, not trunk' ${pre_options[@]} ${post_options[@]}
+
+        if [[ $? -ne 0 ]]
+        then
+            info "ahead" "show commits ahead" "if there are no commits to show a non-zero exit status will be returned"
+        fi
         ;;
     "behind")
         shift
@@ -1538,7 +1559,12 @@ case $1 in
             git_options ":upstream"
         fi
 
-        try_no_blanks "@git" "behind" "show commits upstream/trunk not in branch" ${pre_options[@]} ${post_options[@]}
+        try_no_blanks "git" "behind" "show commits upstream/trunk not in branch" ${pre_options[@]} ${post_options[@]}
+
+        if [[ $? -ne 0 ]]
+        then
+            info "behind" "show commits behind" "if there are no commits to show a non-zero exit status will be returned"
+        fi
         ;;
     "up")
         shift
@@ -1708,56 +1734,6 @@ case $1 in
             exit 1
         fi
         ;;
-    "start")
-        shift
-
-        VERSION="$1"
-
-        $0 check
-
-        echo "EDITOR is: $EDITOR ... correct?"
-
-        if ask_yn "proceed with release"
-        then
-            echo ">>> proceeding with release start!"
-        else
-            echo ">>> ABORT! exiting now!"
-            exit 1
-        fi
-
-        echo -n "initiating git flow release start with version: $VERSION"
-
-        git checkout -b "${RELEASE}/${VERSION}"
-
-        if [[ $? -ne 0 ]]
-        then
-            echo "git flow release start $VERSION FAILED!"
-            exit 1
-        fi
-
-        echo -n ">>>please edit vc.sh with an updated version in 3 seconds."
-        sleep 1
-        echo -n "."
-        sleep 1
-        echo -n "."
-        sleep 1
-
-        $EDITOR vc.sh || exit 1
-        git add vc.sh
-
-        echo ">>>re-loading vc.sh"
-        source vc.sh
-
-        echo ">>>commit with release notes for version $VERSION"
-
-        # don't do a automatic commit so a release summary can be inserted
-        git commit
-
-        echo "ready for release: finish with vc release once you are ready"
-        ;;
-    "release")
-        git flow release finish $VERSION || exit 1
-        ;;
     "help"|"--help")
         if [[ -n $2 ]]
         then
@@ -1793,6 +1769,7 @@ brew-upgrade        = upgrade brew packages
 tools-brew-init     = initialize the /opt/homebrew homebrew repository
 tools-brew-upgrade  = upgrade the /opt/homebrew repository
 tools-brew-install  = install into /opt/homebrew a list of packages
+tools-brew-exec     = execute a brew command in the tools brew install
 tools-brew-rebuild  = rebuild packages in /opt/homebrew
 
 dependencies-init     = initialize /opt/dependencies for stable and minimal deps to compile against
@@ -1800,12 +1777,11 @@ dependencies-upgrade  = upgrade /opt/dependencies
 dependencies-install  = install into /opt/dependencies a list of packages
 dependencies--rebuild  = rebuild packages in /opt/homebrew
 
-
 [submodule]
 
 modinit             = initialize and pull all submodules
 modadd <d> <b> <u>  = add a submodule where d=path b=branch u=url (commit after)
-modpull             = pull the latest version of the module from remote
+modpull             = pull the latest version of all modules from remote
 modrm  <submodule>  = delete a submodule
 
 [version control]
@@ -1813,30 +1789,29 @@ modrm  <submodule>  = delete a submodule
 status            = show status of repository
 verify            = show log with signatures for verification
 commit            = no arg, list numbered commits, +<num> print truncated SHA1
-show...           num convert log line numbers to the commit SHA , see man for help.
+show              = num convert log line numbers to the commit SHA , see man for help.
+conflicted        = show conflicted files in a merge
 
 history           = show commit history
 pending           = commits not in root or branch
 ahead             = show log of commits in branch but not in parent
 behind            = show upstream or "trunk" changes not in branch
 
-integrate         = integrate changes from trunk into feature branch
-publish           = merge branch work into the intergate trunk
-
 diff <none> | =<commit> | =<commit>..<commit>  = diff latest commit, specific commit, and commit range
 patch             = generate a unified diff
 
+
+merge             = merge branch into trunk
+rebase            = rebase from trunk onto branch
 rb                = rollback to index, work, merge
 
 [workflow]
 
-up       = push up trunk and main to remote
-down     = pull down trunk and main changes
+up            = push up trunk and main to remote
+down          = pull down trunk and main changes
 
-merge    = merge branch into trunk
-
-pull     = merge from trunk to branch
-push     = push changes from branch to trunk
+integrate     = integrate changes from trunk into feature branch
+publish       = merge branch work into the intergate trunk
 
 begin <name>  = start feature branch
 end <name>    = finish a feature branch by merging into $INTEGRATION
@@ -1853,10 +1828,7 @@ report     = generate a report of changes in branch, trunk, or main
 
 [release]
 
-beta <msg>       = create a beta tag with the messagecheck
-start <version>  = start the release process for version
-release          = execute git flow release finish with VERSION
-
+tag <type> <verstion?> = create  a release or beta tag
 HELP
         ;;
     "man")
@@ -1934,6 +1906,14 @@ run the install command with a user supplied list of packages.
 
 DESCRIPTION
                 ;;
+            "tools-brew-exec")
+                cat <<DESCRIPTION
+tools-brew-exec <command>...
+
+Run a brew command in the tools brew install.
+
+DESCRIPTION
+                ;;
             "tools-brew-rebuild")
                 cat <<DESCRIPTION
 tools-brew-rebuild <package>....
@@ -2002,7 +1982,7 @@ DESCRIPTION
                 cat <<DESCRIPTION
 modpull
 
-git pull and pull all the submodules to update
+pull to update all the submodules.
 DESCRIPTION
                 ;;
             "modrm")
@@ -2104,28 +2084,17 @@ With no args it will walk back to the next parent. So from a
 "${FEATURE}/xxx" no arg will switch to the trunk ${INTEGRATION}.
 DESCRIPTION
                 ;;
-            "beta")
-                cat <<DESCRIPTION
-beta <feature> <message>
-
-options: vc options
-
-create a tag for beta testing where a snapshot of all branches is
-desirable.
-
-The tag format is: {feature}/{message}
-DESCRIPTION
-                ;;
             "tag")
                 cat <<DESCRIPTION
-tag <version> <message"
+tag <beta|release> <version?>
 
 options: vc options
 
-create a tag for the release.
-The tag format is: release-{version}
+create a tag for the beta or stable release. The <version> variable is
+only required for the release type.
 
-the message should include a report like summary
+The setting of "RELEASE_TAG create_tag and root_to_branch and should
+not be changed except from scratch in a new repository.
 
 DESCRIPTION
                 ;;
@@ -2254,11 +2223,12 @@ DESCRIPTION
 
             "rebase")
                 cat <<DESCRIPTION             
-rebase <from>
+rebase
 
 options: git options, arguments
 
-Rebase the <from> branch onto the current branch.
+Rebase the trunk onto the current branch. The trunk and branch values
+are automatically deduced.
 
 DESCRIPTION
                 ;;
@@ -2297,15 +2267,21 @@ DESCRIPTION
                 cat <<DESCRIPTION             
 integrate
 
-rebase from "${INTEGRATION}" trunk into the current branch.
+This command is designed to rebase changes from the trunk into the
+current branch.
 
-This must be run from inside a feature branch.
-
-This command is designed to merge changes from the trunk into
-the current feature branch.
+This is just a alias for rebase.
 
 DESCRIPTION
                 ;;
+            "conflicted")
+                cat <<DESCRIPTION
+conflicted
+
+show conflicted file names in a merge
+DESCRIPTION
+            ;;
+
             "publish")
                 cat <<DESCRIPTION             
 publish
@@ -2335,16 +2311,6 @@ remote, and if that fails ask to try a rebase.
 This command is intended for collaboration on a feature branch,
 to make getting changes added, via fast forward or rebase, easy,
 and with minimal merges that produce a commit object.
-
-DESCRIPTION
-                ;;
-
-            "put")
-                cat <<DESCRIPTION             
-put <remote> <branch>
-
-rebase on "${INTEGRATION}" trunk to get commits not in the
-branch.
 
 DESCRIPTION
                 ;;

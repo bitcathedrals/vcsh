@@ -111,7 +111,8 @@ alias emerge="git mergetool"
 alias goto='vc goto'
 
 # stash
-alias push='git stash push -m'
+alias push='git push'
+alias stash='git stash push -m'
 alias pop='git stash'
 alias list='git stash list'
 alias pop='git stash pop'
@@ -154,27 +155,30 @@ function syncer {
   eval "rsync $dry_run --delete-after -arP --exclude .git $source $remote"
 }
 
-# reverse engineer
+sys=`uname`
 
-# use strings
+function dasm  {
+    func=$1
+    obj_file=$2
 
-if [[ `uname` == "Darwin" ]]
-then
-  alias ldd='otool -L'
-  alias llvm-dis-all='objdump --disassemble-all --line-numbers --x86-asm-syntax=intel'
-  alias llvm-dis='objdump -d'
-  alias llvm-dis-sym'objdump --line-numbers --x86-asm-syntax=intel disassemble='
+    echo "xcrun llvm-objdump -M intel -S -l -C -disassemble=$func $obj_file"
 
-  alias llvm-list-sym='objdump -t'
-  alias llvm-list-dyn='objdump --dynamic-syms --show-all-symbols --demangle'
+    xcrun llvm-otool -v -V -p $1 $2
+}
 
-  alias gnu-dis-all='gobjdump --disassemble-all'
-  alias gnu-dis='--disassemble'
-  alias gnu-dis-sym='--disassemble='
+case $sys in
+    "Linux"|"OpenBSD")
+        alias file='objdump --disassemble-all --line-numbers --x86-asm-syntax=intel'
+        alias fun='objdump --disassemble-all --line-numbers --x86-asm-syntax=intel'
+        alias dump='objdump -d'
 
-  alias gnu-list-sym='gobjdump -t'
-  alias gnu-list-dyn='gobdump -T'
-fi
+        alias static='objdump --demangle -t'
+        alias dynamic='objdump --dynamic-syms --show-all-symbols --demangle'
+        ;;
+    "Darwin")
+        alias ldd='otool -L'
+        ;;
+esac
 
 # ssh
 
