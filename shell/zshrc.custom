@@ -89,6 +89,12 @@ function set_editor {
 }
 
 function launch_ssh_agent {
+  if [[ -n $SSH_CONNECTION ]]
+  then
+      # we want to use connection forwarding
+      return
+  fi
+
   # this can be used for per OS handling of OS, disabled for now
   system=`uname`
 
