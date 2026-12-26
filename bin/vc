@@ -414,6 +414,8 @@ function get_remote_branch {
         get_current_branch
     fi
 
+    verbosity "get_remote_branch" "current branch is: $current_branch"
+
     remote=`git config branch.${current_branch}.remote`
 
     if [[ -z $remote ]]
@@ -1082,6 +1084,18 @@ case $1 in
 
         info "modadd" "vc modadd add ok. please remember to commit" ""
         ;;
+    "modsync")
+        if ! try "git" "modsync" "submodule sync" submodule sync --recursive
+        then
+            abort "modsync" "sync failed." "$?"
+        fi
+        ;;
+    "modfixrefs")
+        # can't use try because the command string would be broken up.
+        git submodule foreach --recursive '
+          git fetch --force --prune origin "+refs/heads/*:refs/remotes/origin/*" && \
+          git remote set-head origin --auto'
+        ;;
     "modinit")
         if ! try "git" "modinit" "update all the submodules" submodule update --init --recursive
         then
@@ -1091,8 +1105,8 @@ case $1 in
         info "modinit" "update $path" "update ok. please remember to test and commit."
         ;;
     "modpull")
+	      # this is to skip errors
         if ! try "git" "modpull" "update all the submodules" submodule update --remote --merge --recursive
-
         then
             abort "modpull" "update pull cleanup required." "$?"
         fi
@@ -1579,7 +1593,10 @@ case $1 in
         shift
         vc_options $@
 
-        get_remote_branch "${MAIN}"
+        get_remote_branch
+
+        verbosity "down" "main branch for repository information ${MAIN}"
+        verbosity "down" "remote is: \"${remote}\""
 
         try_no_blanks "@git" "down" "pull main branch" pull --ff-only "${remote}" "${MAIN}:${MAIN}"
         try_no_blanks "@git" "down" "pull integration trunk" pull --ff-only "${remote}" "${INTEGRATION}:${INTEGRATION}"
