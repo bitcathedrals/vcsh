@@ -1796,7 +1796,7 @@ dependencies--rebuild  = rebuild packages in /opt/homebrew
 
 [submodule]
 
-modinit             = initialize and pull all submodules
+modinit             = initialize and pull all submodules, or new commits
 modadd <d> <b> <u>  = add a submodule where d=path b=branch u=url (commit after)
 modpull             = pull the latest version of all modules from remote
 modrm  <submodule>  = delete a submodule
@@ -1850,7 +1850,7 @@ HELP
         ;;
     "man")
         shift
-        
+
         case $1 in
             "tools-zshrc")
                 cat <<DESCRIPTION
@@ -1978,6 +1978,10 @@ DESCRIPTION
             "modinit")
                 cat <<DESCRIPTION
 Initialize and pull all the modules in the repository.
+
+This is used for when the submodule directories are there, but
+they are empty, or the submodule commits have been updated,
+and they need to be pulled down.
 
 DESCRIPTION
                 ;;
