@@ -127,6 +127,11 @@ alias pop='git stash pop'
 alias drop='git stash drop'
 alias apply='git stash apply'
 
+# pushd/popd
+
+alias ds='pushd'
+alias dp='popd'
+
 # rsync
 
 function syncer {
