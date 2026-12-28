@@ -129,8 +129,8 @@ alias apply='git stash apply'
 
 # pushd/popd
 
-alias ds='pushd'
-alias dp='popd'
+alias psd='pushd'
+alias ppd='popd'
 
 # rsync
 
