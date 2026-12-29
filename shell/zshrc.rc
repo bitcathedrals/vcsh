@@ -1,3 +1,11 @@
+# for tramp
+
+if [[ $TERM == "dumb" ]]
+then
+    PS1="$"
+    return
+fi
+
 test -z $ZSHRC_CUSTOM_LOADED && source $HOME/.zshrc.custom
 
 test -f $HOME/.zshrc.prompt && source $HOME/.zshrc.prompt
@@ -118,6 +126,11 @@ alias list='git stash list'
 alias pop='git stash pop'
 alias drop='git stash drop'
 alias apply='git stash apply'
+
+# pushd/popd
+
+alias psd='pushd'
+alias ppd='popd'
 
 # rsync
 
