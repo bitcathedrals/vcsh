@@ -132,6 +132,10 @@ alias apply='git stash apply'
 alias psd='pushd'
 alias ppd='popd'
 
+# regular git
+alias f='git fetch'
+alias m='git merge'
+
 # rsync
 
 function syncer {
