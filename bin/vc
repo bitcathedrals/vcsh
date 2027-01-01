@@ -236,14 +236,12 @@ function load_vc_config {
     do
         if [[ "$dir" == "$HOME" ]]
         then
-            warning "load_vc_config" "cowardly refusing to search below HOME" "config wont load"
-            break
+            return
         fi
 
         if [[ "$dir" == "/" ]]
         then
-            warning "load_vc_config" "practically refusing to search below /" "config wont load"
-            break
+            return
         fi
 
         if [[ -d "${dir}/.git" ]]
