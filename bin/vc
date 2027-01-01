@@ -451,7 +451,7 @@ function root_to_branch {
     then
         root=$(git tag | grep ${RELEASE_TAG} | sort -V | tail -n 1)
         return
-    else  
+    else
         root="${INTEGRATION}"
     fi
 
@@ -787,18 +787,12 @@ function git_options {
     then
         case $type in
             "changes")
-                if [[ -z $spec ]]
+                if [[ "$upstream" == 'true' ]]
                 then
-                    if [[ "$OP" != "log" ]]
-                    then
-                        if [[ "$upstream" == 'true' ]]
-                        then
-                            spec="HEAD..@{upstream}"
-                        else
-                            root_to_branch
-                            spec="${root}..${branch}"
-                        fi
-                    fi
+                    spec="HEAD..@{upstream}"
+                else
+                    root_to_branch
+                    spec="${root}..${branch}"
                 fi
                 ;;
             "merging")
@@ -1105,7 +1099,7 @@ case $1 in
         info "modinit" "update $path" "update ok. please remember to test and commit."
         ;;
     "modpull")
-	      # this is to skip errors
+        # this is to skip errors
         if ! try "git" "modpull" "update all the submodules" submodule update --remote --merge --recursive
         then
             abort "modpull" "update pull cleanup required." "$?"
@@ -1328,7 +1322,7 @@ case $1 in
             echo "[untracked]" >/dev/stderr 2>&1
             echo "$output" >/dev/stderr 2>&1
         fi
-        
+
         output=`try_no_blanks "@git" "status" "diff staged" diff --staged --stat $color`
         if [[ -n $output ]]
         then
@@ -1404,7 +1398,7 @@ case $1 in
             try git "show" "show last commit" ${pre_options[@]} ${post_options[@]}
             exit $?
         fi
-        
+
         for entry in ${OPTIONS[@]}
         do
             try git "show" "show numbered commit" ${pre_options[@]} ${post_options[@]}
@@ -1446,7 +1440,7 @@ case $1 in
         fi
 
         try_no_blanks "@git" "get" "show commits in upstream" ${pre_options[@]} "-${STATUS_LIMIT}" ${post_options[@]} 
-        
+
         try "git" "get" "attempt to fast forward if there are commits" merge --ff-only
 
         if [[ $? -ne 0 ]]
