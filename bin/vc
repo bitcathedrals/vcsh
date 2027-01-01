@@ -228,10 +228,10 @@ function abort {
 # vc.sh required and overrides
 #
 
-VC_CONFIG="vc.sh"
-dir=$PWD
-
 function load_vc_config {
+    VC_CONFIG="vc.sh"
+    dir=$PWD
+
     while [[ ! -e "${dir}/$VC_CONFIG" ]]
     do
         if [[ "$dir" == "$HOME" ]]
@@ -256,8 +256,6 @@ function load_vc_config {
 
     test -e "${dir}/${VC_CONFIG}" && source "${dir}/${VC_CONFIG}"
 }
-
-load_vc_config
 
 DATE="${DATE_ARG}${DATE:-$DATE_DEFAULT}"
 
@@ -960,7 +958,7 @@ function setup_remote_branch {
 
     if [[ -z $current_branch ]]
     then
-        get_current_branch    
+        get_current_branch
     fi
 
     try "git" "setup_remote_branch" "set the remote branch for the current branch" branch --set-upstream-to="${origin}/${branch}" "${current_branch}"
@@ -1134,6 +1132,7 @@ case $1 in
     #
 
     "begin")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1161,12 +1160,13 @@ case $1 in
         verbosity "begin" "new feature branch \"$name\""
         ;;
     "end")
+        load_vc_config
         shift
 
         vc_options $@
 
         require_feature_branch
-        
+
         if [[ $? -ne 0 ]]
         then
             exit $?
@@ -1175,6 +1175,7 @@ case $1 in
         $0 merge
         ;;
     "bug")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1203,6 +1204,7 @@ case $1 in
         verbosity "bug" "new bugfix branch \"$name\""
         ;;
     "close")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1217,8 +1219,9 @@ case $1 in
         $0 merge
         ;;
     "goto")
+        load_vc_config
         shift
-        
+
         vc_options $@
         name=${VC_ARGS[0]}
 
@@ -1256,8 +1259,9 @@ case $1 in
         fi
 
         abort "goto" "\"$name\" not found in features or bugfixes" "NA"
-        ;;    
+        ;;
     "tag")
+        load_vc_config
         shift
         vc_options $@
 
@@ -1267,6 +1271,7 @@ case $1 in
         create_tag ${VC_ARGS[@]}
         ;;
     "diff")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1277,9 +1282,11 @@ case $1 in
         try "git" "diff" "diff against parent or given branch" ${pre_options[@]} ${post_options[@]}
         ;;
     "conflicted")
+        load_vc_config
         git diff --name-only --diff-filter=U
         ;;
     "report")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1297,6 +1304,7 @@ case $1 in
         print_report
         ;;
     "status")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1313,7 +1321,7 @@ case $1 in
         get_remote_branch
 
         info "status" "branches" "current_branch: \"$current_branch\";  remote: \"$remote\"; upstream branch: \"$remote_branch\";"
- 
+
         try_no_blanks git "status:branches" "git banch" branch -vv $color
 
         output=`try_no_blanks "@git" "status" "ls-files" ls-files --others --exclude-standard`
@@ -1336,6 +1344,7 @@ case $1 in
         try_no_blanks "@git" "status:commits ahead" "log" log "${root}..${branch}" --oneline $color "-${STATUS_LIMIT}"
         ;;
     "verify")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1345,6 +1354,7 @@ case $1 in
         try git "verify" "verify signatures of logs" ${pre_options[@]} --show-signature ${post_options[@]}
         ;;
     "commit")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1387,6 +1397,7 @@ case $1 in
         echo "${commit_list[0]}..${commit_list[1]}"
         ;;
     "show")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1405,6 +1416,7 @@ case $1 in
         done
         ;;
     "get")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1448,12 +1460,13 @@ case $1 in
             if ask_yn "cannot fast forward, rebase?"
             then
                 get_current_branch
-                
+
                 try "git" "rebase" "rebase ${branch} on ${remote_branch}" rebase "@{u}"
             fi
-        fi    
+        fi
         ;;
     "rebase")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1468,7 +1481,7 @@ case $1 in
         then
             abort "rebase" "finding branches" "NA"
         fi
-         
+
         if [[ $? -ne 0 ]]
         then
             abort "rebase" "showing commits between ${root} and ${branch}" "$?"
@@ -1477,6 +1490,7 @@ case $1 in
         try "git" "rebase" "rebase ${branch} on ${root}" rebase "${root}"
         ;;
     "patch")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1486,6 +1500,7 @@ case $1 in
         try git "patch" "generate patch (git diff)" diff -p --no-color | sed -e 's,^--- [ab]/,--- ,' | sed -e 's,^+++ [ab]/,+++ ,'
         ;;
     "pending")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1500,6 +1515,7 @@ case $1 in
         fi
         ;;
     "list")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1525,6 +1541,7 @@ case $1 in
         esac
         ;;
     "history")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1540,6 +1557,7 @@ case $1 in
         fi
         ;;
     "ahead")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1554,6 +1572,7 @@ case $1 in
         fi
         ;;
     "behind")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1575,7 +1594,9 @@ case $1 in
         fi
         ;;
     "up")
+        load_vc_config
         shift
+
         vc_options $@
 
         try_no_blanks "@git" "up" "push main branch" push origin "${MAIN}:${MAIN}"
@@ -1584,7 +1605,9 @@ case $1 in
         try_no_blanks "@git" "up" "push tags" push --tags
         ;;
     "down")
+        load_vc_config
         shift
+
         vc_options $@
 
         get_remote_branch
@@ -1596,6 +1619,7 @@ case $1 in
         try_no_blanks "@git" "down" "pull integration trunk" pull --ff-only "${remote}" "${INTEGRATION}:${INTEGRATION}"
         ;;
     "merge")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1608,7 +1632,7 @@ case $1 in
             merge_from=${VC_ARGS[0]}
         else
             root_to_branch
-            
+
             merge_to="${root}"
             merge_from="${branch}"
 
@@ -1635,6 +1659,7 @@ case $1 in
         $0 rebase $@
         ;;
     "publish")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1658,6 +1683,7 @@ case $1 in
         try "git" "publish" "merge no ff from: ${branch}" merge --no-ff ${branch}
         ;;
     "cat")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1667,6 +1693,7 @@ case $1 in
         try "git" "cat" "cat the file to stdout" ${pre_options[@]} ${post_options[@]}
         ;;
     "rb")
+        load_vc_config
         shift
 
         vc_options $@
@@ -1716,6 +1743,7 @@ case $1 in
     #
 
     "check")
+        load_vc_config
         shift
 
         verbosity "check" "fetching new commits from remote"
