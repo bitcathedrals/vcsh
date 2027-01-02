@@ -572,7 +572,7 @@ function vc_options {
 # git_arguments - process CLI arguments for git_options
 #
 
-# -compact      = show oneline compact form
+# -compact|-c   = show oneline compact form
 # -stat         = show diffstat output
 # -graph        = show graph of commit history
 # -details      = show branch details in log output
@@ -646,6 +646,12 @@ function git_arguments {
         fi
 
         if [[ "$arg" == "-compact" ]]
+        then
+            SHOW="--oneline"
+            continue
+        fi
+
+        if [[ "$arg" == "-c" ]]
         then
             SHOW="--oneline"
             continue
